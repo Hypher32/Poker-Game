@@ -1,0 +1,27 @@
+.card-img {
+  width: 48px;
+  height: 72px;
+  max-width: 48px;
+  max-height: 72px;
+  object-fit: contain;
+  margin: 0 3px;
+  background: white;
+  border: 2px solid #ccc;
+  border-radius: 5px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+  vertical-align: middle;
+}
+
+.ai-card-back {
+  width: 28px !important;
+  height: 42px !important;
+  max-width: 28px !important;
+  max-height: 42px !important;
+  object-fit: cover !important;
+  margin: 0 1px !important;
+  border: 1px solid #bbb !important;
+  border-radius: 4px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}

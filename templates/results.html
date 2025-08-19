@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>OmahaMind Result</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+</head>
+<body>
+  <h1>Round Result</h1>
+
+  {% if result %}
+    <p><strong>Outcome:</strong> {{ result.outcome | default('N/A') }}</p>
+    <p><strong>Advice:</strong> {{ result.advice | default('') }}</p>
+  {% else %}
+    <p>Result data is not available.</p>
+  {% endif %}
+
+  <p><strong>Total Games Played:</strong> {{ ai_state.total_games | default(0) }}</p>
+  <p><strong>Total Wins:</strong> {{ ai_state.total_wins | default(0) }}</p>
+
+  <a href="{{ url_for('game') }}">Play Another Hand</a>
+</body>
+</html>

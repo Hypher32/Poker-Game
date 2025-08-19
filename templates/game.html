@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Poker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+    <!-- PHASE 1: External poker game styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/poker_game.css') }}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gradient-to-br from-green-900 via-green-800 to-green-700 text-white">
+
+    <!-- Game Title -->
+    <h1 class="game-title text-2xl font-bold">🃏 {{ game.game_type.title() }} Poker 🃏</h1>
+
+    <!-- Single Winner Timer -->
+    {% if single_winner_timer %}
+    <div id="timer-container" class="timer-container">
+        <h3 id="timer-message">Next hand starting in <span id="countdown">10</span> seconds...</h3>
+    </div>
+    {% endif %}
+
+    <!-- Auto-Winner by Fold Notification -->
+    {% if auto_winner_by_fold %}
+    <div class="auto-winner-notification" id="auto-winner-notification">
+        <h3 class="text-xl font-bold text-white mb-2">🏆 WINNER BY FOLD!</h3>
+        <div class="text-sm text-white mb-2">Player {{ auto_winner_by_fold }} wins - all others folded!</div>
+        <div class="text-sm text-gray-200">Pot: ${{ auto_winner_amount }} • Next hand in: <span id="auto-winner-countdown" class="font-bold text-white">3</span>s</div>
+    </div>
+    {% endif %}
+
+    <!-- Main container -->
+    <div class="main-game-container">
+
+        <!-- Game Information Panel -->
+        <div class="game-info-panel">
+            <div class="text-center space-y-2 mb-4">
+                
+                <div class="text-sm">Current Bet: <span class="text-yellow-400 font-bold">${{ game.current_bet }}</span></div>
+                
+                {% if game.side_pots %}
+                <div class="text-xs text-gray-300">Side Pots: 
+                    {% for amount, players in game.side_pots %}
+                        <span class="text-orange-400">${{ amount }}</span> ({{ players|length if players is iterable else 0 }} players){% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+                
+                <!-- FIX 2 & 3: Safe All-In State Access -->
+                {% if all_in_state and all_in_state.get('total_all_in', 0) > 0 %}
+                <div class="text-xs text-red-400">
+                    All-In: {{ all_in_state.get('total_all_in', 0) }} | Active: {{ all_in_state.get('active_with_chips', 0) }}
+                </div>
+                {% endif %}
+                
+                <!-- Betting Round Progress Indicator -->
+                <div class="text-xs text-gray-400">
+                    {% set active_players = game.players|selectattr("folded", "equalto", false)|selectattr("chips", "greaterthan", 0)|list %}
+                    {% if betting_round_in_progress %}
+                        <span class="text-orange-300">🔄 Betting Round In Progress</span>
+                        <div class="text-xs mt-1">{{ active_players|length }} players still active</div>
+                    {% else %}
+                        <span class="text-green-300">✅ Betting Round Complete</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- AI Thinking Display -->
+            {% if ai_thinking %}
+            <div class="border-t border-white/20 pt-4 mb-4">
+                <div class="bg-purple-900/30 rounded-lg p-3 text-center">
+                    <div class="text-sm font-semibold text-purple-400 mb-1">🤖 AI Processing</div>
+                    <div class="text-xs text-white">Player {{ thinking_player }} is thinking...</div>
+                    <div class="text-xs text-gray-300 mt-1">
+                        Time remaining: <span id="ai-countdown" class="font-bold text-purple-300">{{ "%.0f" | format(thinking_time_left) }}</span> seconds 
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- FIX 5: Enhanced Showdown Results Display -->
+            {% if showdown_hands and showdown_hands|length > 0 %}
+            <div class="showdown-results">
+                <div class="font-semibold mb-2">🏆 Showdown Results</div>
+                {% for result in showdown_hands %}
+                    {% if result.amount_won is defined %}
+                    <div class="winner-result">
+                        <strong>Player {{ result.player_id }}</strong>: 
+                        {{ result.hand_rank }} - Won ${{ result.amount_won }}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- Human Player Hand Analysis -->
+            {% if not game.players[0].is_ai and not game.players[0].folded and game.players[0].chips > 0 %}
+            <div class="border-t border-white/20 pt-4">
+                <div class="text-center">
+                    <div class="text-sm font-semibold text-blue-400 mb-2">👤 Your Hand Analysis</div>
+                    
+                    {% if game.board and hand_analysis %}
+                    <div class="bg-blue-900/30 rounded-lg p-3 space-y-2">
+                        <div class="text-sm font-bold text-white">
+                            🃏 {{ hand_analysis.best_hand }}
+                        </div>
+                        
+                        <div class="strength-meter">
+                            <div class="strength-bar" style="width: {{ hand_analysis.strength_percentage }}%"></div>
+                        </div>
+                        <div class="text-xs text-gray-300">
+                            Strength: {{ "%.1f"|format(hand_analysis.strength_percentage) }}%
+                            {% if hand_analysis.equity > 0 %}
+                            | Equity: {{ "%.1f"|format(hand_analysis.equity * 100) }}%
+                            {% endif %}
+                        </div>
+                        
+                        {% if hand_analysis.hole_cards_used %}
+                        <div class="text-xs text-yellow-300">
+                            Using: {{ hand_analysis.hole_cards_used|join(', ') }}
+                        </div>
+                        {% endif %}
+                        
+                        <div class="flex justify-center space-x-1 mt-2">
+                            {% for card in game.players[0].hand %}
+                            <img src="{{ url_for('static', filename='cards/' + card + '.png') }}" 
+                                 alt="{{ card }}" 
+                                 class="card-image {% if hand_analysis.hole_cards_used and card in hand_analysis.hole_cards_used %}border-2 border-yellow-400{% endif %}" 
+                                 style="width: 20px; height: 28px;">
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% elif game.board %}
+                    <div class="bg-blue-900/30 rounded-lg p-3 space-y-2">
+                        <div class="text-sm font-bold text-white">
+                            🃏 {{ game.evaluate_hand(game.players[0].hand, game.board).get('best_hand', 'High Card') }}
+                        </div>
+                        
+                        <div class="flex justify-center space-x-1 mt-2">
+                            {% for card in game.players[0].hand %}
+                            <img src="{{ url_for('static', filename='cards/' + card + '.png') }}" 
+                                 alt="{{ card }}" 
+                                 class="card-image" style="width: 20px; height: 28px;">
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="bg-blue-900/30 rounded-lg p-3">
+                        <div class="text-sm text-white">🃏 Hole Cards</div>
+                        <div class="flex justify-center space-x-1 mt-2">
+                            {% for card in game.players[0].hand %}
+                            <img src="{{ url_for('static', filename='cards/' + card + '.png') }}" 
+                                 alt="{{ card }}" 
+                                 class="card-image" style="width: 30px; height: 42px;">
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% elif not game.players[0].is_ai and (game.players[0].folded or game.players[0].chips == 0) %}
+            <div class="border-t border-white/20 pt-4 text-center">
+                {% if game.players[0].chips == 0 and not game.players[0].all_in %}
+                    <div class="text-sm text-red-400">💀 You are eliminated</div>
+                    <div class="text-xs text-gray-400 mt-1">Watching remaining players...</div>
+                {% elif game.players[0].all_in %}
+                    <div class="text-sm text-red-400">🔴 You are All-In</div>
+                    <div class="text-xs text-gray-400 mt-1">Cards visible until hand ends.</div>
+                {% else %}
+                    <div class="text-sm text-red-400">❌ You have folded</div>
+                    <div class="text-xs text-gray-400 mt-1">Waiting for hand to complete...</div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <!-- Game Phase Indicator -->
+            <div class="border-t border-white/20 pt-3 mt-4">
+                <div class="text-xs text-center text-gray-400">
+                    {% if not game.board %}
+                        Pre-Flop • 
+                    {% elif game.board|length == 3 %}
+                        Flop • {{ game.board|length }}/5 cards dealt
+                    {% elif game.board|length == 4 %}
+                        Turn • {{ game.board|length }}/5 cards dealt
+                    {% elif game.board|length == 5 %}
+                        River • All cards dealt
+                    {% endif %}
+                </div>
+                
+                {% set players_with_chips = game.players|selectattr("chips", "greaterthan", 0)|list %}
+                <div class="text-xs text-center text-gray-500 mt-1">
+                    {{ players_with_chips|length }} players remaining
+                </div>
+            </div>
+        </div>
+
+        <!-- Poker Table with Player Containers -->
+        <div class="poker-table-container">
+            
+            <!-- Community Cards in Center -->
+            <div class="absolute inset-0 flex items-center justify-center" style="top: -10%;">
+                <div class="bg-green-800/80 backdrop-blur-sm rounded-2xl p-4 shadow-xl">
+                    <div class="text-center mb-2 text-sm font-semibold">Community Cards</div>
+                    <div class="flex space-x-2 justify-center">
+                        {% if game.board %}
+                            {% for card in game.board %}
+                            <img src="{{ url_for('static', filename='cards/' + card + '.png') }}" 
+                                 alt="{{ card }}" 
+                                 class="card-image community-card">
+                            {% endfor %}
+                        {% else %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pot Display -->
+            <div class="absolute bottom-1/3 left-1/2 transform -translate-x-1/2">
+                <div class="bg-yellow-400 text-black font-bold rounded-lg px-4 py-2 shadow-lg text-center">
+                    Pot: ${{ game.pot }}
+                    {% if game.side_pots %}
+                    <div class="text-xs">+ Side: ${{ game.side_pots|sum(attribute=0) }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Players Around Table -->
+            <div class="players-container">
+                {% for player in game.players %}
+                {% if loop.index <= 8 %}
+                
+                <!-- FIX 4: Safe All-In State Check for Card Reveal -->
+                {% set is_showdown = (game.betting_round == 'showdown' or reveal_all_cards or (all_in_state and all_in_state.get('should_reveal_all_cards', false))) %}
+                
+                {% set winner_id = None %}
+                {% set winner_hole_cards = [] %}
+                {% if showdown_hands and showdown_hands|length > 0 %}
+                    {% set winner_id = showdown_hands[0].player_id %}
+                    {% set winner_hole_cards = showdown_hands[0].hole_cards_used if showdown_hands[0].hole_cards_used is defined else [] %}
+                {% endif %}
+                
+                <div class="player-seat 
+                    {% if player.id == current_player %}current-turn{% endif %}
+                    {% if not player.is_ai %}human{% endif %}
+                    {% if player.folded %}folded{% endif %}
+                    {% if player.all_in %}all-in{% endif %}
+                    {% if (player.chips == 0 and not player.all_in) %}eliminated{% endif %}
+                    {% if is_showdown and not player.folded %}showdown{% endif %}
+                    {% if winner_id is not none and player.id == winner_id %}showdown-winner{% endif %}
+                    {% if auto_winner_by_fold and player.id == auto_winner_by_fold %}auto-winner{% endif %}
+                    bg-green-700/70">
+                    
+                    <div class="font-semibold text-xs mb-1">
+                        {% if not player.is_ai %}👤{% else %}🤖{% endif %}
+                        {{ 'Human' if not player.is_ai else 'Player ' + player.id|string }}
+                        {% if player.id == current_player %}⭐{% endif %}
+                        {% if player.all_in %}🔴{% endif %}
+                        {% if (player.chips == 0 and not player.all_in) %}💀{% endif %}
+                        {% if winner_id is not none and player.id == winner_id %}🏆{% endif %}
+                        {% if auto_winner_by_fold and player.id == auto_winner_by_fold %}🏆 WIN{% endif %}
+                        {% if player.id == game.small_blind_pos %}<span class="text-yellow-400 font-bold"> SB</span>{% endif %}
+                        {% if player.id == game.big_blind_pos %}<span class="text-orange-400 font-bold"> BB</span>{% endif %}
+                    </div>
+                    
+                    <div class="text-xs space-y-0.5">
+                        {% if (player.chips == 0 and not player.all_in) %}
+                            <div class="text-red-400">Eliminated</div>
+                        {% else %}
+                            <div>Chips: ${{ 'All-In' if player.all_in else player.chips }}</div>
+                            {% if player.current_bet > 0 %}
+                            <div class="text-yellow-300">Bet: ${{ player.current_bet }}</div>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+
+                    <!-- Cards: Only reveal active (non-folded) players at showdown -->
+                    {% if player.chips > 0 or player.all_in %}
+                    <div class="flex justify-center space-x-1 mt-2">
+                        {% if (not player.is_ai) or ((is_showdown and not player.folded) or player.all_in) %}
+                            {% for card in player.hand %}
+                            {% set highlight = (winner_id is not none and player.id == winner_id and winner_hole_cards and (card in winner_hole_cards)) %}
+                            <img src="{{ url_for('static', filename='cards/' + card + '.png') }}" 
+                                 alt="{{ card }}" 
+                                 class="card-image hole-card {% if is_showdown and not player.folded %}showdown-reveal{% endif %} {% if highlight %}border-2 border-yellow-400{% endif %}">
+                            {% endfor %}
+                        {% else %}
+                            {% for _ in player.hand %}
+                            <img src="{{ url_for('static', filename='cards/back.png') }}" 
+                                 alt="Hidden card" 
+                                 class="card-image hole-card">
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="text-xs mt-1">
+                        {% if (player.chips == 0 and not player.all_in) %}
+                            <span class="text-red-400">💀 Eliminated</span>
+                        {% elif player.folded %}
+                            <span class="text-red-400">❌ Folded</span>
+                        {% elif player.all_in %}
+                            <span class="text-red-400">🔴 All-In</span>
+                        {% elif is_showdown and not player.folded %}
+                            {% set player_result = showdown_hands|selectattr("player_id", "equalto", player.id)|first %}
+                            {% if player_result %}
+                                <span class="text-yellow-300 font-bold">🃏 {{ player_result.hand_rank }}</span>
+                                {% if winner_id is not none and player.id == winner_id %}
+                                    <div class="text-green-400 font-bold text-xs mt-1">WINNER!</div>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-yellow-300 font-bold">🃏 {{ game.evaluate_hand(player.hand, game.board).get('best_hand', 'High Card') }}</span>
+                            {% endif %}
+                        {% elif auto_winner_by_fold and player.id == auto_winner_by_fold %}
+                            <span class="text-green-300 font-bold">🏆 FOLD WIN</span>
+                        {% elif not player.is_ai %}
+                            <span class="text-blue-300">🃏 {{ game.evaluate_hand(player.hand, game.board).get('best_hand', 'High Card') if game.board else 'Hole Cards' }}</span>
+                        {% elif player.id == current_player %}
+                            <span class="text-yellow-400">⚡ Turn</span>
+                        {% else %}
+                            <span class="text-gray-400">⏳ Waiting</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- FIXED: Human Player Action Panel -->
+        {% if not game.players[0].is_ai and game.players[0].id == current_player and not game.players[0].folded and not game.players[0].all_in and game.players[0].chips > 0 %}
+        <div class="action-panel-compact">
+            <h3 class="text-center font-bold mb-3 text-sm">Your Turn</h3>
+            
+            <form method="POST" action="{{ url_for('game') }}" id="player-action-form" autocomplete="off">
+                <input type="hidden" name="action" id="action-value">
+                
+                <div class="flex flex-wrap justify-center gap-1 mb-3">
+                    <button type="button" data-action="fold" class="btn btn-red action-button">
+                        🚫 Fold
+                    </button>
+                    
+                    {% if can_check %}
+                    <button type="button" data-action="check" class="btn btn-blue action-button">
+                        ✋ Check
+                    </button>
+                    {% else %}
+                    <button type="button" data-action="call" class="btn btn-blue action-button">
+                        📞 Call ${{ game.current_bet - game.players[0].current_bet }}
+                    </button>
+                    {% endif %}
+                    
+                    {% if game.players[0].chips > 0 %}
+                    <button type="button" data-action="all_in" class="btn btn-purple action-button">
+                        🔴 All-In (${{ game.players[0].chips }})
+                    </button>
+                    {% endif %}
+                </div>
+                
+                <!-- FIX 1: Safe All-In State Check for Raise Conditions -->
+                {% if game.players[0].chips > 0 and not (all_in_state and all_in_state.get('total_all_in', 0) > 0) %}
+                {% set min_raise = game.blind_amount * 2 %}
+                {% set max_raise = game.players[0].chips %}
+                {% set to_call = game.current_bet - game.players[0].current_bet %}
+                
+                {% if max_raise >= min_raise %}
+                <div class="bg-black/20 rounded-lg p-2 mb-2">
+                    <div class="text-center mb-2">
+                        <div class="text-xs text-gray-300">
+                            Min Raise: ${{ min_raise }} | Max: ${{ max_raise }}
+                        </div>
+                        <div class="text-xs text-gray-300">
+                            Total Cost: ${{ to_call }} (call) + raise amount
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-center items-center gap-2">
+                        <label class="text-sm">Raise:</label>
+                        <input type="number" 
+                               name="bet_amount" 
+                               class="raise-input"
+                               min="{{ min_raise }}" 
+                               max="{{ max_raise }}" 
+                               value="{{ min_raise }}"
+                               id="raise-amount">
+                        <button type="button" data-action="raise" class="btn btn-green action-button">
+                            📈 Raise
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
+                {% endif %}
+            </form>
+        </div>
+        {% endif %}
+
+        <!-- Human All-In Choice -->
+        {% if human_all_in and not ai_thinking %}
+        <div class="mt-6 max-w-md w-full mx-auto">
+            <div class="bg-red-600/80 backdrop-blur-sm rounded-xl p-4 text-center">
+                <h3 class="font-bold mb-2">You're All-In! 🔴</h3>
+                <p class="text-sm mb-4">Your cards are now visible. Watch the action or start fresh.</p>
+                <form method="POST" action="{{ url_for('handle_all_in_choice') }}">
+                    <div class="space-x-2">
+                        <button type="submit" name="choice" value="watch" class="btn btn-blue">
+                            👀 Watch Game
+                        </button>
+                        <button type="submit" name="choice" value="new_game" class="btn btn-gray">
+                            🆕 New Game
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- New Game Button -->
+    <div id="new-game-button-container">
+        <a href="{{ url_for('index') }}" class="btn btn-gray">🏠 New Game</a>
+    </div>
+
+    <!-- PHASE 2: External JavaScript with FIXED Template Data -->
+    <script src="{{ url_for('static', filename='js/game_manager.js') }}"></script>
+    <script>
+        console.log("🧪 Testing JavaScript loading...");
+        if (typeof initializeGame === 'function') {
+            console.log("✅ JavaScript loaded successfully");
+        } else {
+            console.log("❌ JavaScript not loaded properly");
+        }
+
+        // CRITICAL FIXES: Safe template data passing
+        try {
+            const gameData = {
+                betting_round: "{{ game.betting_round|e }}",
+                current_player: {{ current_player if current_player is not none else 'null' }},
+                is_ai_thinking: {{ 'true' if ai_thinking else 'false' }},
+                is_showdown: {{ 'true' if (game.betting_round == 'showdown' or showdown_hands) else 'false' }},
+                betting_round_complete: {{ 'true' if not betting_round_in_progress else 'false' }},
+                auto_winner: {{ 'true' if auto_winner_by_fold else 'false' }}
+            };
+
+            const timerConfig = {
+                ai_thinking: {{ 'true' if ai_thinking else 'false' }},
+                thinking_player: {{ thinking_player if thinking_player is not none else 'null' }},
+                thinking_time_left: {{ thinking_time_left if thinking_time_left is not none else 0 }},
+                auto_winner_by_fold: {{ 'true' if auto_winner_by_fold else 'false' }},
+                single_winner_timer: {{ 'true' if single_winner_timer else 'false' }},
+                is_showdown: {{ 'true' if (game.betting_round == 'showdown' or showdown_hands) else 'false' }},
+                show_timer: {{ 'true' if show_timer else 'false' }},
+                reveal_all_cards: {{ 'true' if reveal_all_cards else 'false' }},
+                game_url: "{{ url_for('game') }}",
+                message: {% if message %}"{{ message|e }}"{% else %}""{% endif %}
+            };
+
+            console.log("🎮 Game Data:", gameData);
+            console.log("⏱️ Timer Config:", timerConfig);
+
+            // Initialize when DOM is ready
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function() {
+                    console.log("🚀 DOM loaded, initializing game...");
+                    initializeGame(gameData, timerConfig);
+                });
+            } else {
+                console.log("🚀 DOM already ready, initializing game...");
+                initializeGame(gameData, timerConfig);
+            }
+
+        } catch (error) {
+            console.error("❌ Critical error in template data:", error);
+            setTimeout(() => {
+                console.log("🔄 Reloading due to initialization error");
+                window.location.reload();
+            }, 2000);
+        }
+    </script>
+
+</body>
+</html>

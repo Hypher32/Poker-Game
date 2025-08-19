@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Poker Game Setup</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            height: 100%;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+
+        /* Full-screen background with Poker Logo.png */
+        .background-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('/static/Logo/Poker Logo.png');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            animation: subtle-zoom 20s ease-in-out infinite alternate;
+            z-index: -2;
+        }
+
+        /* Dark overlay for better text readability */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, 
+                rgba(11, 61, 145, 0.85) 0%, 
+                rgba(19, 65, 139, 0.90) 50%, 
+                rgba(11, 61, 145, 0.85) 100%);
+            z-index: -1;
+            animation: overlay-pulse 8s ease-in-out infinite alternate;
+        }
+
+        /* Main container centering */
+        .container {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Animated title */
+        .title {
+            font-size: 4rem;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.8);
+            margin-bottom: 2rem;
+            text-align: center;
+            animation: title-glow 3s ease-in-out infinite alternate;
+            letter-spacing: 3px;
+        }
+
+        /* Subtitle */
+        .subtitle {
+            font-size: 1.5rem;
+            color: #FFFFFF;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
+            margin-bottom: 3rem;
+            text-align: center;
+            animation: fade-in-up 1.5s ease-out 0.5s both;
+        }
+
+        /* Form container */
+        .form-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            border-radius: 20px;
+            padding: 3rem;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+            animation: float-in 2s ease-out 1s both;
+            min-width: 400px;
+            max-width: 500px;
+        }
+
+        /* Form styling */
+        .form-group {
+            margin-bottom: 2rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 1.3rem;
+            color: #FFD700;
+            margin-bottom: 0.8rem;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        }
+
+        .form-group select {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.1rem;
+            border: 2px solid #FFD700;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #0B3D91;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .form-group select:focus {
+            outline: none;
+            border-color: #FFF;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+            transform: scale(1.02);
+        }
+
+        /* Animated submit button */
+        .submit-btn {
+            width: 100%;
+            padding: 18px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #0B3D91;
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 8px 20px rgba(255, 215, 0, 0.3);
+            animation: button-pulse 2s ease-in-out infinite;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 12px 30px rgba(255, 215, 0, 0.5);
+            background: linear-gradient(45deg, #FFA500, #FFD700);
+        }
+
+        .submit-btn:active {
+            transform: translateY(-1px) scale(1.02);
+        }
+
+        /* Floating poker chips animation */
+        .chip {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            opacity: 0.7;
+            animation: float-chips 15s linear infinite;
+        }
+
+        .chip:nth-child(1) {
+            background: radial-gradient(circle, #FF6B6B, #CC5252);
+            left: 10%;
+            animation-delay: 0s;
+        }
+
+        .chip:nth-child(2) {
+            background: radial-gradient(circle, #4ECDC4, #45B7B8);
+            left: 20%;
+            animation-delay: -3s;
+        }
+
+        .chip:nth-child(3) {
+            background: radial-gradient(circle, #45B7D1, #3742FA);
+            left: 80%;
+            animation-delay: -6s;
+        }
+
+        .chip:nth-child(4) {
+            background: radial-gradient(circle, #96CEB4, #2ECC71);
+            left: 90%;
+            animation-delay: -9s;
+        }
+
+        /* Animations */
+        @keyframes subtle-zoom {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+
+        @keyframes overlay-pulse {
+            0% { opacity: 0.85; }
+            100% { opacity: 0.95; }
+        }
+
+        @keyframes title-glow {
+            0% { 
+                text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.8), 
+                             0 0 20px rgba(255, 215, 0, 0.5); 
+            }
+            100% { 
+                text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.8), 
+                             0 0 40px rgba(255, 215, 0, 0.8),
+                             0 0 60px rgba(255, 215, 0, 0.4); 
+            }
+        }
+
+        @keyframes fade-in-up {
+            0% {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes float-in {
+            0% {
+                opacity: 0;
+                transform: translateY(50px) scale(0.8);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes button-pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        @keyframes float-chips {
+            0% {
+                transform: translateY(100vh) rotate(0deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.7;
+            }
+            90% {
+                opacity: 0.7;
+            }
+            100% {
+                transform: translateY(-100px) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2.5rem;
+                margin-bottom: 1.5rem;
+            }
+            
+            .subtitle {
+                font-size: 1.2rem;
+                margin-bottom: 2rem;
+            }
+            
+            .form-container {
+                padding: 2rem;
+                min-width: 300px;
+                margin: 0 20px;
+            }
+            
+            .form-group label {
+                font-size: 1.1rem;
+            }
+            
+            .submit-btn {
+                padding: 15px;
+                font-size: 1.2rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .title {
+                font-size: 2rem;
+                letter-spacing: 1px;
+            }
+            
+            .form-container {
+                padding: 1.5rem;
+                min-width: 280px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Full-screen background with logo -->
+    <div class="background-container"></div>
+    <div class="overlay"></div>
+    
+    <!-- Floating poker chips -->
+    <div class="chip"></div>
+    <div class="chip"></div>
+    <div class="chip"></div>
+    <div class="chip"></div>
+    
+    <!-- Main content -->
+    <div class="container">
+        <h1 class="title">POKER</h1>
+        <p class="subtitle">Welcome to the Ultimate Poker Experience</p>
+        
+        <div class="form-container">
+            <form action="/start" method="post">
+                <div class="form-group">
+                    <label for="game_type">Select Game Type:</label>
+                    <select name="game_type" id="game_type" required>
+                        <option value="">Choose Your Game...</option>
+                        <option value="texas_holdem">Texas Hold'em</option>
+                        <option value="omaha">Omaha</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="num_players">Number of Players:</label>
+                    <select name="num_players" id="num_players" required>
+                        <option value="">Select Players...</option>
+                        <option value="2">2 Players</option>
+                        <option value="3">3 Players</option>
+                        <option value="4">4 Players</option>
+                        <option value="5">5 Players</option>
+                        <option value="6">6 Players</option>
+			<option value="7">7 Players</option>
+                        <option value="8">8 Players</option>
+                    </select>
+                </div>
+                
+                <button type="submit" class="submit-btn">Start Game</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>
